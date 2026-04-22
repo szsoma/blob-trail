@@ -36,7 +36,7 @@
             const CONFIG = {
                 // ── Blob Shape ──
                 blobSize: 90, // Base radius of the blob (px)
-                blobBlur: 60, // Blur on the main blob body (px). 0 = sharp, higher = dreamy/soft
+                blobBlur: 100, // Blur on the main blob body (px). 0 = sharp, higher = dreamy/soft
 
                 // ── Trail Behaviour ──
                 trailLength: 70, // How many frames trail points live. ~60 = 1 sec at 60fps
@@ -50,7 +50,7 @@
                 innerGlowOpacity: 0.8, // Inner glow opacity (0–1)
 
                 // ── Idle Animation ──
-                idlePulseSize: 20, // How much the blob pulses when cursor is still (px)
+                idlePulseSize: 30, // How much the blob pulses when cursor is still (px)
                 idlePulseSpeed: 0.008, // Pulse oscillation speed (lower = slower breathing)
 
                 // ── Colours ──
@@ -80,16 +80,36 @@
             let prevBlobPos = { x: blobPos.x, y: blobPos.y };
             let isIdle = true;
             let idleFrames = 0;
+            let isOnCanvas = false;
+            let entryEase = 0; // 0 = just entered, ramps up to 1
             const prefersReducedMotion = window.matchMedia(
                 "(prefers-reduced-motion: reduce)",
             ).matches;
 
+            canvas.addEventListener("mouseenter", (e) => {
+                isOnCanvas = true;
+                isIdle = false;
+                idleFrames = 0;
+                entryEase = 0;
+            });
             canvas.addEventListener("mousemove", (e) => {
                 mouse.x = e.clientX;
                 mouse.y = e.clientY;
                 isIdle = false;
                 idleFrames = 0;
             });
+            canvas.addEventListener(
+                "touchstart",
+                (e) => {
+                    isOnCanvas = true;
+                    isIdle = false;
+                    idleFrames = 0;
+                    entryEase = 0;
+                    mouse.x = e.touches[0].clientX;
+                    mouse.y = e.touches[0].clientY;
+                },
+                { passive: false },
+            );
             canvas.addEventListener(
                 "touchmove",
                 (e) => {
@@ -102,10 +122,12 @@
                 { passive: false },
             );
             canvas.addEventListener("mouseleave", () => {
+                isOnCanvas = false;
                 isIdle = true;
                 idleFrames = 0;
             });
             canvas.addEventListener("touchend", () => {
+                isOnCanvas = false;
                 isIdle = true;
                 idleFrames = 0;
             });
@@ -116,8 +138,17 @@
             function updateTrail() {
                 prevBlobPos.x = blobPos.x;
                 prevBlobPos.y = blobPos.y;
-                blobPos.x += (mouse.x - blobPos.x) * CONFIG.smoothing;
-                blobPos.y += (mouse.y - blobPos.y) * CONFIG.smoothing;
+
+                // Ease-out on canvas entry: start slow, ramp up to normal smoothing
+                if (entryEase < 1) {
+                    entryEase = Math.min(1, entryEase + 0.02);
+                }
+                // Quadratic ease-out curve — slow start, fast finish
+                const easedEntry = 1 - (1 - entryEase) * (1 - entryEase);
+                const smooth = CONFIG.smoothing * easedEntry;
+
+                blobPos.x += (mouse.x - blobPos.x) * smooth;
+                blobPos.y += (mouse.y - blobPos.y) * smooth;
 
                 const vx = blobPos.x - prevBlobPos.x;
                 const vy = blobPos.y - prevBlobPos.y;
@@ -208,11 +239,11 @@
                     );
                     gradient.addColorStop(
                         0,
-                        CONFIG.colorMid + alphaHex(life * 0.75),
+                        CONFIG.colorEdge + alphaHex(life * 0.7),
                     );
                     gradient.addColorStop(
-                        0.4,
-                        CONFIG.colorEdge + alphaHex(life * 0.85),
+                        0.5,
+                        CONFIG.colorEdge + alphaHex(life * 0.7),
                     );
                     gradient.addColorStop(
                         0.8,
