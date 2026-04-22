@@ -1,0 +1,5 @@
+{"type":"server-started","port":63660,"host":"127.0.0.1","url_host":"localhost","url":"http://localhost:63660","screen_dir":"/Users/soma/Documents/Projects/work/02_MakeBuild/Typeform/shader/.superpowers/brainstorm/13282-1776877003/content","state_dir":"/Users/soma/Documents/Projects/work/02_MakeBuild/Typeform/shader/.superpowers/brainstorm/13282-1776877003/state"}
+{"type":"screen-added","file":"/Users/soma/Documents/Projects/work/02_MakeBuild/Typeform/shader/.superpowers/brainstorm/13282-1776877003/content/shape-behavior.html"}
+{"source":"user-event","type":"click","text":"Blob Trail\n    \n    \n      A. Organic Blob Trail\n      Soft, amorphous blob that stretches and deforms. Leaves a fading trail of translucent copies behind it. Slow = round blob, fast = elongated smear. Think: metaballs or lava lamp.","choice":"blob-trail","id":null,"timestamp":1776877117233}
+{"type":"screen-added","file":"/Users/soma/Documents/Projects/work/02_MakeBuild/Typeform/shader/.superpowers/brainstorm/13282-1776877003/content/approaches.html"}
+{"type":"server-stopped","reason":"idle timeout"}

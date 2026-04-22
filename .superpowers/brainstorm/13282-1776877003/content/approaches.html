@@ -1,0 +1,64 @@
+<h2>Implementation Approaches</h2>
+<p class="subtitle">3 ways to build the organic blob trail effect</p>
+
+<div class="options">
+  <div class="option" data-choice="canvas2d" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Canvas 2D + Marching Squares (Recommended)</h3>
+      <p>Store trail points with velocity data. Render overlapping soft circles at each point, then apply a threshold filter to create the smooth blob silhouette. Classic metaball technique using Canvas 2D compositing.</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Pros</h4><ul>
+          <li>No WebGL complexity — pure Canvas 2D</li>
+          <li>Smooth organic blob shapes via compositing</li>
+          <li>Easy to add glow/blur effects</li>
+          <li>Great performance for this use case</li>
+        </ul></div>
+        <div class="cons"><h4>Cons</h4><ul>
+          <li>Less GPU-parallelized than WebGL</li>
+          <li>Metaball threshold needs tuning</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="webgl" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>WebGL Fragment Shader</h3>
+      <p>Pass trail positions + velocities as uniforms to a fragment shader. Calculate metaball fields entirely on the GPU with SDF blending. Add color gradients and glow in-shader.</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Pros</h4><ul>
+          <li>Maximum GPU performance</li>
+          <li>Beautiful smooth gradients in-shader</li>
+          <li>Scales to many trail points</li>
+        </ul></div>
+        <div class="cons"><h4>Cons</h4><ul>
+          <li>More boilerplate (WebGL setup, shader compilation)</li>
+          <li>Harder to debug</li>
+          <li>Overkill for a standalone demo</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="svg" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>SVG Path Morphing</h3>
+      <p>Generate smooth blob outlines as SVG paths using bezier curves. Morph the path shape based on velocity. Layer multiple paths with decreasing opacity for the trail.</p>
+      <div class="pros-cons">
+        <div class="pros"><h4>Pros</h4><ul>
+          <li>Resolution-independent (vector)</li>
+          <li>Clean, lightweight code</li>
+          <li>CSS filter: blur() for glow</li>
+        </ul></div>
+        <div class="cons"><h4>Cons</h4><ul>
+          <li>Harder to get true organic/metaball look</li>
+          <li>Performance degrades with many trail segments</li>
+          <li>Less natural blob merging</li>
+        </ul></div>
+      </div>
+    </div>
+  </div>
+</div>

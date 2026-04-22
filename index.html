@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Organic Blob Trail</title>
+        <style>
+            *,
+            *::before,
+            *::after {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+            html,
+            body {
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+                background-color: #2a222b;
+                cursor: none;
+            }
+            canvas {
+                display: block;
+                width: 100%;
+                height: 100%;
+            }
+        </style>
+    </head>
+    <body>
+        <canvas id="canvas"></canvas>
+        <script>
+            // ──────────────────────────────────────────────
+            //  TWEAKABLE VARIABLES — adjust these freely
+            // ──────────────────────────────────────────────
+            const CONFIG = {
+                // ── Blob Shape ──
+                blobSize: 90, // Base radius of the blob (px)
+                blobBlur: 100, // Blur on the main blob body (px). 0 = sharp, higher = dreamy/soft
+
+                // ── Trail Behaviour ──
+                trailLength: 70, // How many frames trail points live. ~60 = 1 sec at 60fps
+                trailStretch: 0.8, // How much velocity stretches the blob (0–1)
+                smoothing: 0.22, // Cursor follow smoothness (0 = instant snap, 1 = barely moves)
+
+                // ── Glow ──
+                outerGlowBlur: 175, // Outer glow blur radius (px). Wider = more atmospheric haze
+                outerGlowOpacity: 0.15, // Outer glow opacity (0–1)
+                innerGlowBlur: 20, // Inner glow blur radius (px). Tighter accent glow
+                innerGlowOpacity: 0.5, // Inner glow opacity (0–1)
+
+                // ── Idle Animation ──
+                idlePulseSize: 20, // How much the blob pulses when cursor is still (px)
+                idlePulseSpeed: 0.008, // Pulse oscillation speed (lower = slower breathing)
+
+                // ── Colours ──
+                colorCore: "#B96DD5", // Brightest centre colour
+                colorMid: "#4F345A", // Mid purple
+                colorEdge: "#3F2C46", // Darkest outer colour
+            };
+
+            // --- Canvas Setup ---
+            const canvas = document.getElementById("canvas");
+            const ctx = canvas.getContext("2d");
+
+            function resize() {
+                canvas.width = window.innerWidth * devicePixelRatio;
+                canvas.height = window.innerHeight * devicePixelRatio;
+                ctx.scale(devicePixelRatio, devicePixelRatio);
+                offCanvas.width = canvas.width;
+                offCanvas.height = canvas.height;
+            }
+
+            // --- Input State ---
+            const mouse = {
+                x: window.innerWidth / 2,
+                y: window.innerHeight / 2,
+            };
+            const blobPos = { x: mouse.x, y: mouse.y };
+            let prevBlobPos = { x: blobPos.x, y: blobPos.y };
+            let isIdle = true;
+            let idleFrames = 0;
+            const prefersReducedMotion = window.matchMedia(
+                "(prefers-reduced-motion: reduce)",
+            ).matches;
+
+            canvas.addEventListener("mousemove", (e) => {
+                mouse.x = e.clientX;
+                mouse.y = e.clientY;
+                isIdle = false;
+                idleFrames = 0;
+            });
+            canvas.addEventListener(
+                "touchmove",
+                (e) => {
+                    e.preventDefault();
+                    mouse.x = e.touches[0].clientX;
+                    mouse.y = e.touches[0].clientY;
+                    isIdle = false;
+                    idleFrames = 0;
+                },
+                { passive: false },
+            );
+            canvas.addEventListener("mouseleave", () => {
+                isIdle = true;
+                idleFrames = 0;
+            });
+            canvas.addEventListener("touchend", () => {
+                isIdle = true;
+                idleFrames = 0;
+            });
+
+            // --- Trail ---
+            const trail = [];
+
+            function updateTrail() {
+                prevBlobPos.x = blobPos.x;
+                prevBlobPos.y = blobPos.y;
+                blobPos.x += (mouse.x - blobPos.x) * CONFIG.smoothing;
+                blobPos.y += (mouse.y - blobPos.y) * CONFIG.smoothing;
+
+                const vx = blobPos.x - prevBlobPos.x;
+                const vy = blobPos.y - prevBlobPos.y;
+                const speed = Math.sqrt(vx * vx + vy * vy);
+
+                if (speed < 0.5) {
+                    idleFrames++;
+                    if (idleFrames > 10) isIdle = true;
+                }
+
+                if (isIdle) {
+                    const pulse =
+                        Math.sin(idleFrames * CONFIG.idlePulseSpeed) *
+                        CONFIG.idlePulseSize;
+                    trail.push({
+                        x: blobPos.x,
+                        y: blobPos.y,
+                        vx: 0,
+                        vy: 0,
+                        age: 0,
+                        radius: CONFIG.blobSize + pulse,
+                    });
+                    idleFrames++;
+                }
+
+                if (!prefersReducedMotion) {
+                    trail.push({
+                        x: blobPos.x,
+                        y: blobPos.y,
+                        vx,
+                        vy,
+                        age: 0,
+                        radius: CONFIG.blobSize + speed * CONFIG.trailStretch,
+                    });
+                }
+
+                for (let i = trail.length - 1; i >= 0; i--) {
+                    trail[i].age++;
+                    if (trail[i].age > CONFIG.trailLength) trail.splice(i, 1);
+                }
+            }
+
+            // --- Offscreen canvas ---
+            const offCanvas = document.createElement("canvas");
+            const offCtx = offCanvas.getContext("2d");
+
+            function alphaHex(a) {
+                return Math.round(Math.min(1, Math.max(0, a)) * 255)
+                    .toString(16)
+                    .padStart(2, "0");
+            }
+
+            // --- Renderer ---
+            function renderBlob() {
+                if (trail.length === 0) return;
+
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+
+                offCtx.setTransform(1, 0, 0, 1, 0, 0);
+                offCtx.clearRect(0, 0, offCanvas.width, offCanvas.height);
+                offCtx.save();
+                offCtx.scale(devicePixelRatio, devicePixelRatio);
+
+                // Additive blending — overlapping areas brighten, no hard edges
+                offCtx.globalCompositeOperation = "lighter";
+
+                trail.forEach((p) => {
+                    const life = 1 - p.age / CONFIG.trailLength;
+                    const speed = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+                    const angle = Math.atan2(p.vy, p.vx);
+                    const stretch = 1 + speed * CONFIG.trailStretch * 0.034;
+
+                    offCtx.save();
+                    offCtx.translate(p.x, p.y);
+                    offCtx.rotate(angle);
+                    offCtx.scale(stretch, 1 / Math.sqrt(stretch));
+
+                    const r = p.radius * life;
+
+                    const gradient = offCtx.createRadialGradient(
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        r,
+                    );
+                    gradient.addColorStop(
+                        0,
+                        CONFIG.colorMid + alphaHex(life * 0.75),
+                    );
+                    gradient.addColorStop(
+                        0.4,
+                        CONFIG.colorEdge + alphaHex(life * 0.85),
+                    );
+                    gradient.addColorStop(
+                        0.8,
+                        CONFIG.colorEdge + alphaHex(life * 0.09),
+                    );
+                    gradient.addColorStop(1, CONFIG.colorEdge + "00");
+
+                    offCtx.fillStyle = gradient;
+                    offCtx.beginPath();
+                    offCtx.arc(0, 0, r, 0, Math.PI * 2);
+                    offCtx.fill();
+                    offCtx.restore();
+                });
+
+                offCtx.restore();
+
+                // Composite to main canvas with layered blur for soft shadow look
+                ctx.save();
+
+                // Layer 1: wide atmospheric haze
+                ctx.filter = `blur(${CONFIG.outerGlowBlur}px)`;
+                ctx.globalAlpha = CONFIG.outerGlowOpacity;
+                ctx.drawImage(offCanvas, 0, 0, w, h);
+
+                // Layer 2: tighter accent glow
+                ctx.filter = `blur(${CONFIG.innerGlowBlur}px)`;
+                ctx.globalAlpha = CONFIG.innerGlowOpacity;
+                ctx.drawImage(offCanvas, 0, 0, w, h);
+
+                // Layer 3: main blob body with soft blur
+                ctx.filter =
+                    CONFIG.blobBlur > 0 ? `blur(${CONFIG.blobBlur}px)` : "none";
+                ctx.globalAlpha = 1;
+                ctx.drawImage(offCanvas, 0, 0, w, h);
+
+                ctx.restore();
+            }
+
+            // --- Animation Loop ---
+            function animate() {
+                updateTrail();
+                ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+                if (prefersReducedMotion) {
+                    ctx.beginPath();
+                    const r = CONFIG.blobSize;
+                    const g = ctx.createRadialGradient(
+                        blobPos.x,
+                        blobPos.y,
+                        0,
+                        blobPos.x,
+                        blobPos.y,
+                        r,
+                    );
+                    g.addColorStop(0, CONFIG.colorCore);
+                    g.addColorStop(1, "transparent");
+                    ctx.fillStyle = g;
+                    ctx.arc(blobPos.x, blobPos.y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    renderBlob();
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            window.addEventListener("resize", resize);
+            resize();
+            animate();
+        </script>
+    </body>
+</html>
